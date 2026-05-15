@@ -1,0 +1,848 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>女性科学训练计划生成器</title>
+<style>
+:root {
+  --primary: #b8656b;
+  --primary-light: #f7eaea;
+  --primary-dark: #8e3e44;
+  --bg: #faf8f8;
+  --card-bg: #ffffff;
+  --text: #2d2d2d;
+  --text-muted: #6b6b6b;
+  --border: #e4dada;
+  --shadow: 0 2px 12px rgba(0,0,0,0.05);
+  --radius: 12px;
+  --font: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.6;
+}
+#app { max-width: 840px; margin: 0 auto; padding: 20px 16px 60px; }
+.app-header { text-align: center; padding: 24px 0 32px; }
+.app-header h1 { font-size: 2rem; color: var(--primary-dark); font-weight: 700; }
+.app-header p { color: var(--text-muted); font-size: 0.95rem; margin-top: 4px; }
+.form-card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px 24px; }
+.form-card fieldset { border: none; margin-bottom: 24px; }
+.form-card legend { font-weight: 600; font-size: 1rem; color: var(--text); margin-bottom: 10px; padding-bottom: 4px; border-bottom: 2px solid var(--primary-light); width: 100%; }
+.chip-group { display: flex; flex-wrap: wrap; gap: 10px; }
+.chip-group input { display: none; }
+.chip-group label { display: inline-block; padding: 8px 18px; border: 2px solid var(--border); border-radius: 24px; cursor: pointer; font-size: 0.9rem; transition: all 0.2s; user-select: none; }
+.chip-group input:checked + label { background: var(--primary); color: #fff; border-color: var(--primary); box-shadow: 0 2px 8px rgba(184,101,107,0.25); }
+.chip-group label:hover { border-color: var(--primary); }
+.radio-group { display: flex; flex-wrap: wrap; gap: 10px; }
+.radio-group input { display: none; }
+.radio-group label { display: inline-block; padding: 8px 20px; border: 2px solid var(--border); border-radius: 24px; cursor: pointer; font-size: 0.9rem; transition: all 0.2s; user-select: none; }
+.radio-group input:checked + label { background: var(--primary); color: #fff; border-color: var(--primary); }
+.note-input { width: 100%; min-height: 70px; padding: 12px; border: 2px solid var(--border); border-radius: 8px; font-family: var(--font); font-size: 0.9rem; resize: vertical; background: var(--bg); transition: border-color 0.2s; }
+.note-input:focus { outline: none; border-color: var(--primary); }
+.btn { display: inline-block; padding: 12px 32px; border: none; border-radius: 28px; font-size: 1rem; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: var(--font); }
+.btn-primary { background: var(--primary); color: #fff; box-shadow: 0 4px 14px rgba(184,101,107,0.3); width: 100%; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-outline { background: #fff; color: var(--primary); border: 2px solid var(--primary); }
+.btn-outline:hover { background: var(--primary-light); }
+.btn-block { display: block; width: 100%; margin-top: 8px; }
+.result-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+.result-header h2 { font-size: 1.4rem; color: var(--primary-dark); }
+.user-summary { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 12px 24px; font-size: 0.9rem; }
+.user-summary .tag { display: flex; align-items: center; gap: 4px; }
+.tag-label { color: var(--text-muted); }
+.tag-value { font-weight: 600; color: var(--primary-dark); }
+.weekly-grid { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media (min-width: 700px) { .weekly-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 900px) { .weekly-grid { grid-template-columns: repeat(3, 1fr); } }
+.day-card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); border-left: 4px solid var(--primary); overflow: hidden; }
+.day-card.rest-day { border-left-color: #ccc; opacity: 0.75; }
+.day-card .day-header { padding: 14px 18px; font-weight: 700; font-size: 1rem; background: var(--primary-light); color: var(--primary-dark); }
+.day-card.rest-day .day-header { background: #f5f5f5; color: #999; }
+.day-card .day-body { padding: 16px 18px; }
+.day-body section { margin-bottom: 14px; }
+.day-body section:last-child { margin-bottom: 0; }
+.day-body h4 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--primary); margin-bottom: 6px; }
+.exercise-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.exercise-table th { background: var(--primary-light); color: var(--primary-dark); padding: 6px 8px; text-align: left; font-weight: 600; font-size: 0.78rem; }
+.exercise-table td { padding: 6px 8px; border-bottom: 1px solid #f5f0f0; }
+.exercise-table tr:last-child td { border-bottom: none; }
+.ex-name { font-weight: 600; }
+.ex-type { font-size: 0.72rem; color: var(--primary); background: var(--primary-light); padding: 1px 6px; border-radius: 10px; white-space: nowrap; }
+.notes-box { background: #fffbf0; border: 1px solid #f0e4b8; border-radius: 6px; padding: 10px 14px; font-size: 0.82rem; color: #8b7300; margin-top: 8px; }
+.principles-card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px 24px; margin-top: 20px; }
+.principles-card h3 { color: var(--primary-dark); font-size: 1rem; margin-bottom: 8px; }
+.principles-card p, .principles-card li { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 6px; }
+.principles-card ul { margin-left: 18px; }
+.form-footer { margin-top: 16px; text-align: center; font-size: 0.8rem; color: #bbb; }
+#error-box { display: none; background: #fff0f0; border: 2px solid #e74c3c; border-radius: 8px; padding: 16px; margin: 16px 0; color: #c0392b; font-size: 0.85rem; }
+@media print {
+  body { background: white; font-size: 11pt; }
+  #form-view, .result-header .btn-group, .app-header p, .form-footer { display: none !important; }
+  #result-view { display: block !important; }
+  .day-card { box-shadow: none; border: 1px solid #ddd; page-break-inside: avoid; }
+  .day-card .day-header { background: #f9f9f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .weekly-grid { grid-template-columns: 1fr 1fr; }
+  #app { max-width: 100%; padding: 0; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="app-header">
+    <h1>女性科学训练计划</h1>
+    <p>基于运动科学原理 · 个性化定制 · 渐进超负荷</p>
+  </header>
+
+  <div id="error-box"></div>
+
+  <!-- FORM VIEW -->
+  <div id="form-view">
+    <div class="form-card">
+      <form id="plan-form" onsubmit="return false;">
+        <fieldset id="goal-group">
+          <legend>训练目标（可多选）</legend>
+          <div class="chip-group">
+            <input type="checkbox" id="g-tone" value="tone" checked>
+            <label for="g-tone">塑形减脂</label>
+            <input type="checkbox" id="g-glute" value="glute">
+            <label for="g-glute">翘臀打造</label>
+            <input type="checkbox" id="g-strength" value="strength">
+            <label for="g-strength">全身力量</label>
+            <input type="checkbox" id="g-flex" value="flex">
+            <label for="g-flex">柔韧体态</label>
+          </div>
+        </fieldset>
+
+        <fieldset id="exp-group">
+          <legend>训练经验</legend>
+          <div class="radio-group">
+            <input type="radio" name="experience" id="exp-beginner" value="beginner" checked>
+            <label for="exp-beginner">新手（少于3个月）</label>
+            <input type="radio" name="experience" id="exp-intermediate" value="intermediate">
+            <label for="exp-intermediate">中级（3-12个月）</label>
+            <input type="radio" name="experience" id="exp-advanced" value="advanced">
+            <label for="exp-advanced">进阶（1年以上）</label>
+          </div>
+        </fieldset>
+
+        <fieldset id="days-group">
+          <legend>每周训练天数</legend>
+          <div class="radio-group">
+            <input type="radio" name="days" id="d-2" value="2">
+            <label for="d-2">2天</label>
+            <input type="radio" name="days" id="d-3" value="3" checked>
+            <label for="d-3">3天</label>
+            <input type="radio" name="days" id="d-4" value="4">
+            <label for="d-4">4天</label>
+            <input type="radio" name="days" id="d-5" value="5">
+            <label for="d-5">5天</label>
+          </div>
+        </fieldset>
+
+        <fieldset id="equip-group">
+          <legend>可用器械（可多选）</legend>
+          <div class="chip-group">
+            <input type="checkbox" id="eq-body" value="bodyweight">
+            <label for="eq-body">徒手/弹力带</label>
+            <input type="checkbox" id="eq-dumbbell" value="dumbbells" checked>
+            <label for="eq-dumbbell">哑铃/杠铃</label>
+            <input type="checkbox" id="eq-gym" value="full_gym">
+            <label for="eq-gym">健身房全器械</label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>伤病或注意事项（选填）</legend>
+          <textarea class="note-input" id="injury-notes" placeholder="例如：左膝不适避免深蹲、腰椎间盘突出避免大重量硬拉..."></textarea>
+        </fieldset>
+
+        <button type="button" class="btn btn-primary" id="generate-btn" onclick="handleGenerate()">生成我的训练计划</button>
+      </form>
+    </div>
+    <p class="form-footer">科学训练 = 正确动作 + 渐进超负荷 + 充足恢复</p>
+  </div>
+
+  <!-- RESULT VIEW -->
+  <div id="result-view" style="display:none;">
+    <div class="result-header">
+      <h2>我的训练计划</h2>
+      <div>
+        <button class="btn btn-outline" id="back-btn">返回修改</button>
+        <button class="btn btn-outline" id="print-btn" style="margin-left:8px;">打印计划</button>
+      </div>
+    </div>
+    <div class="user-summary" id="user-summary"></div>
+    <div class="weekly-grid" id="weekly-grid"></div>
+    <div class="principles-card" id="principles-card"></div>
+  </div>
+</div>
+
+<script>
+// Display error to user
+function showError(msg) {
+  var box = document.getElementById("error-box");
+  box.style.display = "block";
+  box.textContent = "错误：" + msg;
+}
+function clearError() {
+  document.getElementById("error-box").style.display = "none";
+}
+
+// ============================================================
+// EXERCISE DATABASE
+// ============================================================
+var EXERCISE_DB = {
+  glutes: [
+    { name:"臀推",              eq:"full_gym",   level:"all",        type:"复合" },
+    { name:"哑铃臀推",          eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"弹力带臀桥",        eq:"bodyweight", level:"beginner",   type:"复合" },
+    { name:"单腿臀桥",          eq:"bodyweight", level:"all",        type:"孤立" },
+    { name:"保加利亚分腿蹲",    eq:"dumbbells",  level:"intermediate", type:"复合" },
+    { name:"绳索后踢腿",        eq:"full_gym",   level:"all",        type:"孤立" },
+    { name:"蚌式开合",          eq:"bodyweight", level:"all",        type:"孤立" },
+    { name:"罗马尼亚硬拉",      eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"相扑硬拉",          eq:"dumbbells",  level:"intermediate", type:"复合" },
+    { name:"侧卧抬腿",          eq:"bodyweight", level:"all",        type:"孤立" }
+  ],
+  quads: [
+    { name:"高脚杯深蹲",        eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"杠铃深蹲",          eq:"full_gym",   level:"intermediate", type:"复合" },
+    { name:"徒手深蹲",          eq:"bodyweight", level:"beginner",   type:"复合" },
+    { name:"弓步蹲",            eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"反向弓步",          eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"腿举",              eq:"full_gym",   level:"all",        type:"复合" },
+    { name:"靠墙静蹲",          eq:"bodyweight", level:"all",        type:"孤立" },
+    { name:"台阶登阶",          eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"腿屈伸",            eq:"full_gym",   level:"all",        type:"孤立" },
+    { name:"窄距深蹲",          eq:"bodyweight", level:"all",        type:"复合" }
+  ],
+  hamstrings: [
+    { name:"罗马尼亚硬拉",      eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"单腿罗马尼亚硬拉",  eq:"dumbbells",  level:"intermediate", type:"复合" },
+    { name:"北欧腿弯举",        eq:"bodyweight", level:"advanced",   type:"孤立" },
+    { name:"腿弯举",            eq:"full_gym",   level:"all",        type:"孤立" },
+    { name:"臀桥行进",          eq:"bodyweight", level:"all",        type:"孤立" },
+    { name:"早安式体前屈",      eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"俯卧腿弯举",        eq:"bodyweight", level:"all",        type:"孤立" }
+  ],
+  back: [
+    { name:"哑铃划船",          eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"高位下拉",          eq:"full_gym",   level:"all",        type:"复合" },
+    { name:"坐姿划船",          eq:"full_gym",   level:"all",        type:"复合" },
+    { name:"弹力带划船",        eq:"bodyweight", level:"beginner",   type:"复合" },
+    { name:"超人式",            eq:"bodyweight", level:"all",        type:"孤立" },
+    { name:"面拉",              eq:"full_gym",   level:"all",        type:"孤立" },
+    { name:"助力引体向上",      eq:"full_gym",   level:"all",        type:"复合" },
+    { name:"直臂下压",          eq:"full_gym",   level:"all",        type:"孤立" },
+    { name:"俯身飞鸟",          eq:"dumbbells",  level:"all",        type:"孤立" }
+  ],
+  shoulders: [
+    { name:"哑铃推举",          eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"侧平举",            eq:"dumbbells",  level:"all",        type:"孤立" },
+    { name:"前平举",            eq:"dumbbells",  level:"all",        type:"孤立" },
+    { name:"俯身飞鸟",          eq:"dumbbells",  level:"all",        type:"孤立" },
+    { name:"面拉",              eq:"full_gym",   level:"all",        type:"孤立" },
+    { name:"阿诺德推举",        eq:"dumbbells",  level:"intermediate", type:"复合" },
+    { name:"弹力带侧平举",      eq:"bodyweight", level:"beginner",   type:"孤立" }
+  ],
+  core: [
+    { name:"平板支撑",          eq:"bodyweight", level:"all",        type:"核心" },
+    { name:"侧平板",            eq:"bodyweight", level:"all",        type:"核心" },
+    { name:"死虫式",            eq:"bodyweight", level:"all",        type:"核心" },
+    { name:"鸟狗式",            eq:"bodyweight", level:"beginner",   type:"核心" },
+    { name:"反向卷腹",          eq:"bodyweight", level:"all",        type:"核心" },
+    { name:"悬垂举腿",          eq:"full_gym",   level:"advanced",   type:"核心" },
+    { name:"登山者",            eq:"bodyweight", level:"all",        type:"核心" },
+    { name:"V字卷腹",           eq:"bodyweight", level:"all",        type:"核心" }
+  ],
+  chest: [
+    { name:"跪姿俯卧撑",        eq:"bodyweight", level:"beginner",   type:"复合" },
+    { name:"俯卧撑",            eq:"bodyweight", level:"all",        type:"复合" },
+    { name:"哑铃卧推",          eq:"dumbbells",  level:"all",        type:"复合" },
+    { name:"上斜哑铃卧推",      eq:"dumbbells",  level:"all",        type:"复合" }
+  ],
+  warmup: [
+    { name:"开合跳",            time:"1分钟" },
+    { name:"臀桥(徒手)",        time:"15次" },
+    { name:"猫牛式",            time:"8次" },
+    { name:"髋关节环绕",        time:"每侧10次" },
+    { name:"肩关节环绕",        time:"每侧10次" },
+    { name:"90-90髋拉伸",       time:"每侧30秒" },
+    { name:"高抬腿",            time:"30秒" },
+    { name:"虫爬式",            time:"6次" }
+  ],
+  cooldown: [
+    { name:"婴儿式",            time:"30秒" },
+    { name:"鸽式",              time:"每侧30秒" },
+    { name:"腿后侧拉伸",        time:"每侧30秒" },
+    { name:"蝴蝶拉伸",          time:"30秒" },
+    { name:"侧卧股四头拉伸",    time:"每侧30秒" },
+    { name:"猫牛式深呼吸",      time:"6次深呼吸" },
+    { name:"仰卧脊柱扭转",      time:"每侧30秒" }
+  ],
+  cardio: [
+    { name:"快走",      intensity:"低",  ideal:"30-40分钟", note:"适合每天进行，恢复日首选" },
+    { name:"慢跑",      intensity:"中",  ideal:"20-30分钟", note:"训练日或独立日均可" },
+    { name:"跳绳",      intensity:"高",  ideal:"10-15分钟", note:"高效燃脂，注意膝盖冲击" },
+    { name:"椭圆机",    intensity:"中",  ideal:"20-30分钟", note:"对膝盖友好" },
+    { name:"爬坡快走",  intensity:"中",  ideal:"20-30分钟", note:"坡度8-12，翘臀+燃脂兼得" },
+    { name:"划船机",    intensity:"中高", ideal:"15-20分钟", note:"全身有氧，强化背部" },
+    { name:"HIIT循环",  intensity:"高",  ideal:"12-15分钟", note:"训练日结束后做，每周1-2次" }
+  ]
+};
+
+// ============================================================
+// UTILITY FUNCTIONS
+// ============================================================
+function randInt(max) { return Math.floor(Math.random() * max); }
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = randInt(i + 1);
+    var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+  }
+  return a;
+}
+
+function pick(arr, n) {
+  var copy = shuffle(arr);
+  return copy.slice(0, Math.min(n, copy.length));
+}
+
+function canDo(ex, equip, level) {
+  // Equipment check
+  if (equip.indexOf("full_gym") !== -1) { /* all pass */ }
+  else if (equip.indexOf("dumbbells") !== -1) {
+    if (ex.eq === "full_gym") return false;
+  } else {
+    if (ex.eq !== "bodyweight") return false;
+  }
+  // Level check
+  if (level === "advanced") return true;
+  if (level === "intermediate") return (ex.level === "beginner" || ex.level === "intermediate" || ex.level === "all");
+  return (ex.level === "beginner" || ex.level === "all");
+}
+
+function filterPool(group, equip, level) {
+  var pool = EXERCISE_DB[group] || [];
+  return pool.filter(function(ex) { return canDo(ex, equip, level); });
+}
+
+function getSetsReps(type, experience, strengthFocus) {
+  if (type === "复合") {
+    if (strengthFocus) return { sets:5, reps:"6-8", rest:"120秒" };
+    if (experience === "advanced") return { sets:4, reps:"8-10", rest:"90秒" };
+    if (experience === "intermediate") return { sets:4, reps:"10-12", rest:"90秒" };
+    return { sets:3, reps:"12-15", rest:"75秒" };
+  }
+  if (type === "孤立") {
+    if (strengthFocus) return { sets:4, reps:"10-12", rest:"60秒" };
+    return { sets:3, reps:"12-15", rest:"60秒" };
+  }
+  if (type === "核心") {
+    if (experience === "advanced") return { sets:3, reps:"45-60秒", rest:"45秒" };
+    return { sets:3, reps:"30-45秒", rest:"45秒" };
+  }
+  return { sets:3, reps:"10-12", rest:"60秒" };
+}
+
+// ============================================================
+// PLAN GENERATION
+// ============================================================
+function generatePlan(formData) {
+  var goals = formData.goals;
+  var experience = formData.experience;
+  var daysPerWeek = formData.daysPerWeek;
+  var equip = formData.equipment.length === 0 ? ["bodyweight"] : formData.equipment;
+  var injuryNotes = formData.injuryNotes;
+  var strengthFocus = goals.indexOf("strength") !== -1;
+  var toneFocus = goals.indexOf("tone") !== -1;
+  var gluteFocus = goals.indexOf("glute") !== -1;
+  var flexFocus = goals.indexOf("flex") !== -1;
+
+  // Define splits
+  var splitPlan = [];
+  if (daysPerWeek === 2) {
+    splitPlan = [
+      { label:"周一", focus:"lower_dom", theme:"全身训练A（下肢侧重）" },
+      { label:"周四", focus:"upper_dom", theme:"全身训练B（上肢侧重）" }
+    ];
+  } else if (daysPerWeek === 3) {
+    splitPlan = [
+      { label:"周一", focus:"lower",     theme:"下肢训练（臀腿日）" },
+      { label:"周三", focus:"upper",     theme:"上肢训练（背肩日）" },
+      { label:"周五", focus:"full",      theme:"全身训练（综合日）" }
+    ];
+  } else if (daysPerWeek === 4) {
+    splitPlan = [
+      { label:"周一", focus:"lower_a",   theme:"下肢A（臀+腘绳肌侧重）" },
+      { label:"周二", focus:"upper",     theme:"上肢训练（背+肩+核心）" },
+      { label:"周四", focus:"lower_b",   theme:"下肢B（股四头+臀综合）" },
+      { label:"周五", focus:"full",      theme:"全身训练（力量综合）" }
+    ];
+  } else {
+    splitPlan = [
+      { label:"周一", focus:"glute_ham", theme:"臀+腘绳肌日" },
+      { label:"周二", focus:"back_shld", theme:"背+肩日" },
+      { label:"周三", focus:"quad_core", theme:"股四头+核心日" },
+      { label:"周五", focus:"upper_bd",  theme:"上肢综合日" },
+      { label:"周六", focus:"full_bd",   theme:"全身循环日" }
+    ];
+  }
+
+  // Exercise count multiplier based on experience
+  var expMult = experience === "advanced" ? 1.4 : experience === "intermediate" ? 1.15 : 1.0;
+  // Equipment variety bonus
+  var equipBonus = equip.indexOf("full_gym") !== -1 ? 2 : equip.indexOf("dumbbells") !== -1 ? 1 : 0;
+
+  var allDays = ["周一","周二","周三","周四","周五","周六","周日"];
+  var trainingDays = [];
+
+  // Global exercise use counter for variety across the week
+  var globalUsedCount = {};
+
+  // Core helper: select n exercises from a group
+  function addGroup(group, n) {
+    if (n <= 0) return;
+    var pool = filterPool(group, equip, experience);
+    // Remove already-used-in-this-day exercises
+    var available = [];
+    for (var a = 0; a < pool.length; a++) {
+      if (!used[pool[a].name]) { available.push(pool[a]); }
+    }
+    // Sort by how many times used across the week (prefer less-used)
+    available.sort(function(a, b) {
+      return (globalUsedCount[a.name] || 0) - (globalUsedCount[b.name] || 0);
+    });
+    // Shuffle slightly (groups of 3, preserve rough order but add randomness)
+    for (var i = available.length - 1; i > 0; i--) {
+      var j = randInt(Math.min(i + 1, 5)); // shuffle within nearby window
+      var tmp = available[i]; available[i] = available[j]; available[j] = tmp;
+    }
+    var selected = available.slice(0, n);
+    for (var s = 0; s < selected.length; s++) {
+      picked.push(selected[s]);
+      used[selected[s].name] = true;
+      globalUsedCount[selected[s].name] = (globalUsedCount[selected[s].name] || 0) + 1;
+    }
+  }
+
+  for (var si = 0; si < splitPlan.length; si++) {
+    var slot = splitPlan[si];
+    var used = {};
+    var picked = [];
+
+    // === EXERCISE SELECTION PER FOCUS ===
+    switch (slot.focus) {
+
+      // --- Lower body dominant ---
+      case "lower_dom":
+        if (gluteFocus) {
+          addGroup("glutes", 3); addGroup("hamstrings", 2);
+        } else {
+          addGroup("glutes", 2); addGroup("quads", 2);
+        }
+        addGroup("hamstrings", 1); addGroup("back", 1); addGroup("core", 1 + equipBonus);
+        break;
+
+      // --- Upper body dominant ---
+      case "upper_dom":
+        addGroup("back", 2 + equipBonus); addGroup("shoulders", 2);
+        if (!gluteFocus) { addGroup("chest", 1); }
+        addGroup("quads", 1); addGroup("glutes", 1); addGroup("core", 1);
+        break;
+
+      // --- Pure lower ---
+      case "lower":
+        if (gluteFocus) {
+          addGroup("glutes", 3 + equipBonus); addGroup("hamstrings", 2);
+          addGroup("quads", 1);
+        } else if (strengthFocus) {
+          addGroup("quads", 2); addGroup("glutes", 2); addGroup("hamstrings", 2);
+        } else {
+          addGroup("glutes", 2); addGroup("quads", 2); addGroup("hamstrings", 2);
+        }
+        addGroup("core", 1 + equipBonus);
+        break;
+
+      // --- Pure upper ---
+      case "upper":
+        addGroup("back", 2 + equipBonus); addGroup("shoulders", 2 + equipBonus);
+        if (!gluteFocus) { addGroup("chest", Math.floor(expMult)); }
+        addGroup("core", 1 + equipBonus);
+        break;
+
+      // --- Full body ---
+      case "full":
+        if (gluteFocus) {
+          addGroup("glutes", 2); addGroup("hamstrings", 1);
+          addGroup("back", 1); addGroup("shoulders", 1);
+        } else if (strengthFocus) {
+          addGroup("quads", 1); addGroup("glutes", 1); addGroup("back", 1);
+          addGroup("shoulders", 1); addGroup("hamstrings", 1);
+        } else {
+          addGroup("quads", 1); addGroup("glutes", 1); addGroup("back", 1);
+          addGroup("shoulders", 1); addGroup("hamstrings", 1);
+        }
+        addGroup("core", 1);
+        break;
+
+      // --- Lower A (glute/ham emphasis) ---
+      case "lower_a":
+        addGroup("glutes", 2 + equipBonus); addGroup("hamstrings", 2 + equipBonus);
+        addGroup("quads", 1 + Math.floor(expMult) - 1);
+        addGroup("core", 1 + equipBonus);
+        break;
+
+      // --- Lower B (quad/glute balance) ---
+      case "lower_b":
+        addGroup("quads", 2 + equipBonus); addGroup("glutes", 1 + equipBonus);
+        addGroup("hamstrings", 1); addGroup("core", 1 + equipBonus);
+        break;
+
+      // --- Glute + Hamstring focused ---
+      case "glute_ham":
+        addGroup("glutes", 3 + equipBonus); addGroup("hamstrings", 2 + equipBonus);
+        addGroup("core", 1 + Math.floor(expMult));
+        break;
+
+      // --- Back + Shoulder ---
+      case "back_shld":
+        addGroup("back", 2 + equipBonus); addGroup("shoulders", 2 + equipBonus);
+        addGroup("core", 1 + equipBonus);
+        break;
+
+      // --- Quad + Core ---
+      case "quad_core":
+        addGroup("quads", 2 + equipBonus);
+        if (gluteFocus) { addGroup("glutes", 1); }
+        addGroup("core", 2 + Math.floor(expMult));
+        break;
+
+      // --- Upper body ---
+      case "upper_bd":
+        addGroup("back", 2 + equipBonus); addGroup("shoulders", 2 + equipBonus);
+        if (!gluteFocus) { addGroup("chest", Math.floor(expMult)); }
+        addGroup("core", 1 + equipBonus);
+        break;
+
+      // --- Full body circuit ---
+      case "full_bd":
+        if (gluteFocus) {
+          addGroup("glutes", 2); addGroup("hamstrings", 2);
+          addGroup("back", 1); addGroup("shoulders", 1);
+        } else if (strengthFocus) {
+          addGroup("quads", 1); addGroup("glutes", 1); addGroup("back", 2);
+          addGroup("shoulders", 2);
+        } else if (toneFocus) {
+          addGroup("quads", 1); addGroup("glutes", 1); addGroup("back", 1);
+          addGroup("shoulders", 1); addGroup("hamstrings", 1); addGroup("core", 2);
+        } else {
+          addGroup("quads", 1); addGroup("glutes", 1); addGroup("back", 1);
+          addGroup("shoulders", 1); addGroup("core", 1);
+        }
+        addGroup("core", 1);
+        break;
+
+      default:
+        addGroup("glutes", 1); addGroup("quads", 1); addGroup("back", 1); addGroup("core", 1);
+    }
+
+    // Sort: compound → isolation → core
+    var order = { "复合":0, "孤立":1, "核心":2 };
+    picked.sort(function(a,b) { return (order[a.type]||1) - (order[b.type]||1); });
+
+    // Build workout list
+    var workout = [];
+    for (var w = 0; w < picked.length; w++) {
+      var sr = getSetsReps(picked[w].type, experience, strengthFocus);
+      // Tone goal: slightly higher reps on isolation
+      if (toneFocus && picked[w].type === "孤立") {
+        sr = { sets: sr.sets, reps: "15-20", rest: "45秒" };
+      }
+      workout.push({
+        name: picked[w].name,
+        sets: sr.sets,
+        reps: sr.reps,
+        rest: sr.rest,
+        type: picked[w].type
+      });
+    }
+
+    // === WARMUP ===
+    var warmupEx;
+    if (flexFocus) {
+      var mobilityPool = EXERCISE_DB.warmup.filter(function(wu) {
+        return wu.name.indexOf("髋") !== -1 || wu.name.indexOf("90") !== -1 || wu.name.indexOf("臀") !== -1 || wu.name.indexOf("猫牛") !== -1 || wu.name.indexOf("肩") !== -1 || wu.name.indexOf("爬") !== -1;
+      });
+      warmupEx = pick(mobilityPool, 5);
+    } else if (toneFocus) {
+      warmupEx = pick(EXERCISE_DB.warmup.filter(function(wu) {
+        return wu.name.indexOf("跳") !== -1 || wu.name.indexOf("抬腿") !== -1 || wu.name.indexOf("爬") !== -1;
+      }), 5);
+    } else {
+      warmupEx = pick(EXERCISE_DB.warmup, 5);
+    }
+
+    // === COOLDOWN ===
+    var cooldownCount = flexFocus ? 6 : toneFocus ? 5 : 4;
+    var cooldownEx = pick(EXERCISE_DB.cooldown, cooldownCount);
+
+    // === CARDIO ===
+    var cardioPool;
+    if (toneFocus) {
+      cardioPool = EXERCISE_DB.cardio.filter(function(c) { return c.intensity === "中" || c.intensity === "高"; });
+    } else if (strengthFocus) {
+      cardioPool = EXERCISE_DB.cardio.filter(function(c) { return c.intensity === "低" || c.intensity === "中"; });
+    } else {
+      cardioPool = EXERCISE_DB.cardio.filter(function(c) { return c.intensity === "中" || c.intensity === "低"; });
+    }
+    var cardioSelection = pick(cardioPool, 1)[0];
+    if (!cardioSelection) cardioSelection = EXERCISE_DB.cardio[0];
+
+    trainingDays.push({
+      label: slot.label,
+      theme: slot.theme,
+      focus: slot.focus,
+      isTraining: true,
+      warmup: warmupEx,
+      mainWorkout: workout,
+      cardio: cardioSelection,
+      cooldown: cooldownEx,
+      injuryNotes: injuryNotes || ""
+    });
+  }
+
+  // Rest days
+  var trainingLabels = {};
+  for (var tl = 0; tl < splitPlan.length; tl++) { trainingLabels[splitPlan[tl].label] = true; }
+  var restDays = [];
+  for (var rd = 0; rd < allDays.length; rd++) {
+    if (!trainingLabels[allDays[rd]]) {
+      restDays.push({
+        label: allDays[rd],
+        isTraining: false,
+        suggestion: allDays[rd] === "周日" ? "完全休息，散步或轻度拉伸即可" : "主动恢复：散步30分钟、泡沫轴放松或轻度瑜伽"
+      });
+    }
+  }
+
+  var allPlanDays = trainingDays.concat(restDays);
+  var dayOrder = { "周一":0,"周二":1,"周三":2,"周四":3,"周五":4,"周六":5,"周日":6 };
+  allPlanDays.sort(function(a,b) { return dayOrder[a.label] - dayOrder[b.label]; });
+
+  return {
+    allPlanDays: allPlanDays,
+    userSummary: {
+      goals: goals,
+      experience: experience,
+      daysPerWeek: daysPerWeek,
+      equipment: equip,
+      injuryNotes: injuryNotes
+    }
+  };
+}
+
+// ============================================================
+// RENDERING
+// ============================================================
+function renderPlan(plan) {
+  var goalLabels = { tone:"塑形减脂", glute:"翘臀打造", strength:"全身力量", flex:"柔韧体态" };
+  var expLabels = { beginner:"新手（少于3个月）", intermediate:"中级（3-12个月）", advanced:"进阶（1年以上）" };
+  var equipLabels = { bodyweight:"徒手/弹力带", dumbbells:"哑铃/杠铃", full_gym:"健身房全器械" };
+
+  var us = plan.userSummary;
+  var summaryHTML = '<div class="tag"><span class="tag-label">目标：</span><span class="tag-value">';
+  summaryHTML += us.goals.map(function(g) { return goalLabels[g]; }).join("、");
+  summaryHTML += '</span></div>';
+  summaryHTML += '<div class="tag"><span class="tag-label">经验：</span><span class="tag-value">' + expLabels[us.experience] + '</span></div>';
+  summaryHTML += '<div class="tag"><span class="tag-label">频率：</span><span class="tag-value">每周' + us.daysPerWeek + '天</span></div>';
+  summaryHTML += '<div class="tag"><span class="tag-label">器械：</span><span class="tag-value">';
+  summaryHTML += us.equipment.map(function(e) { return equipLabels[e]; }).join("、");
+  summaryHTML += '</span></div>';
+  if (us.injuryNotes) {
+    summaryHTML += '<div class="tag" style="flex-basis:100%;color:#c2782b;"><span class="tag-label">注意事项：</span><span class="tag-value">' + us.injuryNotes + '</span></div>';
+  }
+  document.getElementById("user-summary").innerHTML = summaryHTML;
+
+  // Build day cards
+  var grid = document.getElementById("weekly-grid");
+  grid.innerHTML = "";
+
+  for (var di = 0; di < plan.allPlanDays.length; di++) {
+    var day = plan.allPlanDays[di];
+    var card = document.createElement("div");
+    card.className = "day-card" + (day.isTraining ? "" : " rest-day");
+
+    var cardHTML = "";
+    if (day.isTraining) {
+      cardHTML += '<div class="day-header">' + day.label + ' — ' + day.theme + '</div>';
+      cardHTML += '<div class="day-body">';
+
+      // Warmup
+      cardHTML += '<section><h4>热身（5-10分钟）</h4><div style="font-size:0.85rem;color:var(--text-muted);">';
+      for (var wu = 0; wu < day.warmup.length; wu++) {
+        cardHTML += '<span style="display:inline-block;margin:2px 6px;">· ' + day.warmup[wu].name + ' ' + day.warmup[wu].time + '</span>';
+      }
+      cardHTML += '</div></section>';
+
+      // Main workout
+      cardHTML += '<section><h4>主训练</h4>';
+      cardHTML += '<table class="exercise-table"><thead><tr><th>动作</th><th>组数</th><th>次数</th><th>间歇</th><th>类型</th></tr></thead><tbody>';
+      for (var ex = 0; ex < day.mainWorkout.length; ex++) {
+        var e = day.mainWorkout[ex];
+        cardHTML += '<tr><td class="ex-name">' + e.name + '</td><td>' + e.sets + '</td><td>' + e.reps + '</td><td>' + e.rest + '</td><td><span class="ex-type">' + e.type + '</span></td></tr>';
+      }
+      cardHTML += '</tbody></table></section>';
+
+      // Cardio
+      cardHTML += '<section><h4>有氧建议</h4><div style="font-size:0.85rem;">';
+      cardHTML += day.cardio.name + '：' + day.cardio.ideal + '（' + day.cardio.intensity + '强度）— ' + day.cardio.note;
+      cardHTML += '</div></section>';
+
+      // Cooldown
+      cardHTML += '<section><h4>拉伸放松（5-10分钟）</h4><div style="font-size:0.85rem;color:var(--text-muted);">';
+      for (var cd = 0; cd < day.cooldown.length; cd++) {
+        cardHTML += '<span style="display:inline-block;margin:2px 6px;">· ' + day.cooldown[cd].name + ' ' + day.cooldown[cd].time + '</span>';
+      }
+      cardHTML += '</div></section>';
+
+      if (day.injuryNotes) {
+        cardHTML += '<div class="notes-box">注意：' + day.injuryNotes + '</div>';
+      }
+
+      cardHTML += '</div>';
+    } else {
+      cardHTML += '<div class="day-header">' + day.label + ' — 休息日</div>';
+      cardHTML += '<div class="day-body"><p style="font-size:0.85rem;color:var(--text-muted);">' + day.suggestion + '</p></div>';
+    }
+
+    card.innerHTML = cardHTML;
+    grid.appendChild(card);
+  }
+
+  // Principles — vary by goals
+  var principlesHTML = '<h3>你的专属训练计划说明</h3><ul>';
+
+  // Split description
+  var splitDesc = {
+    2: "每周2天全身训练，适合时间有限但想保持运动习惯的你。每次训练覆盖全身，但各有侧重——一天偏下肢，一天偏上肢，确保每周每个肌群都得到至少1次刺激。",
+    3: "每周3天是性价比最高的频率。采用"下肢→上肢→全身"的循环模式，臀腿单独占一天，上肢占一天，最后一天综合训练巩固全身。每次训练间隔1天休息，恢复充分。",
+    4: "每周4天采用上下肢分化模式。下肢分两天（分别侧重臀+腘绳肌和股四头+臀），上肢一天，再加一天全身训练。每周各肌群可刺激2次，进步速度更快。",
+    5: "每周5天是最高频训练方案。臀+腘绳肌、背+肩、股四头+核心、上肢综合、全身循环——每个肌群从不同角度得到2-3次刺激，适合有明确目标的中高阶训练者。"
+  };
+
+  principlesHTML += '<li><strong>训练结构：</strong>' + (splitDesc[us.daysPerWeek] || "") + '</li>';
+
+  // Goal-specific notes
+  var hasTone = us.goals.indexOf("tone") !== -1;
+  var hasGlute = us.goals.indexOf("glute") !== -1;
+  var hasStrength = us.goals.indexOf("strength") !== -1;
+  var hasFlex = us.goals.indexOf("flex") !== -1;
+
+  if (hasTone) {
+    principlesHTML += '<li><strong>塑形减脂：</strong>你的计划中加入更多中高强度有氧建议，孤立动作容量偏高（15-20次），间歇偏短，有助于提升心率和热量消耗。但不要忽视力量训练——肌肉量是提高基础代谢率的关键。</li>';
+  }
+  if (hasGlute) {
+    principlesHTML += '<li><strong>翘臀打造：</strong>你的计划中每个训练日都安排了臀部动作，下肢日的臀部训练量是常规计划的1.5-2倍。激活（热身）+ 大重量复合（臀推/硬拉）+ 孤立力竭（后踢腿/侧抬腿）是翘臀的铁三角。注意：练臀日之前一天确保充足的碳水摄入。</li>';
+  }
+  if (hasStrength) {
+    principlesHTML += '<li><strong>全身力量：</strong>你的计划使用较低的重复次数（6-8次）和较高的组数（5组），复合动作优先，组间休息延长至120秒。这是肌力和神经适应型训练——重量是核心变量，每周争取比上周多做1次或加2.5kg。</li>';
+  }
+  if (hasFlex) {
+    principlesHTML += '<li><strong>柔韧体态：</strong>你的计划安排了额外的髋关节灵活性热身和更多的拉伸放松环节。体态改善需要耐心——每次训练末尾的拉伸是你进步的关键组成部分，不要跳过。</li>';
+  }
+
+  // Equipment note
+  if (us.equipment.indexOf("bodyweight") !== -1 && us.equipment.length === 1) {
+    principlesHTML += '<li><strong>徒手训练：</strong>你的计划完全基于自身体重。当某个动作变得容易时（能轻松完成15+次），不要急着加重量，而是放慢动作节奏（3秒离心，1秒向心），或增加单侧变式来提升难度。</li>';
+  }
+
+  // Experience note
+  if (us.experience === "beginner") {
+    principlesHTML += '<li><strong>新手提醒：</strong>前2-4周以学习动作模式为主，重量选择"能标准完成12-15次"的级别即可。不要追求力竭，神经系统需要时间适应。2周后再开始尝试递增强度。</li>';
+  } else if (us.experience === "advanced") {
+    principlesHTML += '<li><strong>进阶提示：</strong>你的计划已包含较多训练量。注意疲劳管理——如果连续2周感觉力量下降或关节不适，主动减载1周（训练量减半）。同时建议每8-12周更换一次动作变式，避免适应性停滞。</li>';
+  }
+
+  principlesHTML += '<li>渐进超负荷：每周尝试增加2.5-5kg重量，或增加1-2次重复次数，或在同等重量下缩短组间休息。进步可来自任何一个变量的调整。</li>';
+  principlesHTML += '<li>动作质量优先于重量数字。宁可减轻5kg把动作做标准，也不要为了数字牺牲体态和安全。</li>';
+  principlesHTML += '<li>女性训练无需担心"变壮"——女性睾酮仅为男性的1/10-1/20，科学的重量训练只会让你更紧致、更有线条。</li>';
+  principlesHTML += '<li>每4-6周安排一次减载周：重量减半或总组数减半，让神经系统和结缔组织充分恢复。</li>';
+  principlesHTML += '<li>蛋白质：每公斤体重1.6-2.0g/天 + 睡眠7-8小时 = 肌肉修复和塑形的物质基础。</li>';
+  principlesHTML += '</ul>';
+  document.getElementById("principles-card").innerHTML = principlesHTML;
+
+  // Update title
+  document.title = "训练计划 — " + us.goals.map(function(g) { return goalLabels[g]; }).join("、");
+
+  // Swap views
+  document.getElementById("form-view").style.display = "none";
+  document.getElementById("result-view").style.display = "block";
+  window.scrollTo(0, 0);
+}
+
+// ============================================================
+// MAIN
+// ============================================================
+window.handleGenerate = function() {
+  clearError();
+  try {
+    // Read form
+    var goalChecks = document.querySelectorAll("#goal-group input:checked");
+    var goals = [];
+    for (var i = 0; i < goalChecks.length; i++) { goals.push(goalChecks[i].value); }
+    if (goals.length === 0) goals.push("tone");
+
+    var expRadio = document.querySelector("#exp-group input:checked");
+    var experience = expRadio ? expRadio.value : "beginner";
+
+    var daysRadio = document.querySelector("#days-group input:checked");
+    var daysPerWeek = daysRadio ? parseInt(daysRadio.value) : 3;
+
+    var equipChecks = document.querySelectorAll("#equip-group input:checked");
+    var equipment = [];
+    for (var ei = 0; ei < equipChecks.length; ei++) { equipment.push(equipChecks[ei].value); }
+    if (equipment.length === 0) equipment.push("bodyweight");
+
+    var injuryNotes = document.getElementById("injury-notes").value.trim();
+
+    var formData = {
+      goals: goals,
+      experience: experience,
+      daysPerWeek: daysPerWeek,
+      equipment: equipment,
+      injuryNotes: injuryNotes
+    };
+
+    var plan = generatePlan(formData);
+    renderPlan(plan);
+  } catch (err) {
+    showError("生成失败：" + err.message + "（请截图此信息反馈）");
+    console.error(err);
+  }
+};
+
+// Back button
+document.getElementById("back-btn").addEventListener("click", function() {
+  document.getElementById("result-view").style.display = "none";
+  document.getElementById("form-view").style.display = "block";
+  window.scrollTo(0, 0);
+});
+
+// Print button
+document.getElementById("print-btn").addEventListener("click", function() {
+  window.print();
+});
+
+// Verify initialization
+console.log("训练计划生成器已就绪");
+document.getElementById("generate-btn").style.cursor = "pointer";
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Claude 配置文件夹
+.claude/
+
+# 二进制/可执行文件
+claude.exe
+
+# 系统文件
+Thumbs.db
+Desktop.ini

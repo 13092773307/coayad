@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>番茄钟 - Pomodoro Timer</title>
+<style>
+  :root {
+    --work: #e74c3c;
+    --short-break: #2ecc71;
+    --long-break: #3498db;
+    --bg: #1a1a2e;
+    --card: #16213e;
+    --text: #eee;
+    --sub: #999;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; user-select: none;
+  }
+  .container {
+    background: var(--card);
+    border-radius: 24px;
+    padding: 48px 40px 36px;
+    text-align: center;
+    width: 380px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.4);
+  }
+  .tabs {
+    display: flex; gap: 6px; margin-bottom: 32px;
+    background: rgba(255,255,255,.05); border-radius: 12px; padding: 4px;
+  }
+  .tab {
+    flex: 1; padding: 8px 0; border-radius: 10px;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: all .2s; background: transparent; color: var(--sub);
+    border: none;
+  }
+  .tab.active { background: rgba(255,255,255,.12); color: #fff; }
+  .tab.work.active { background: var(--work); }
+  .tab.short.active { background: var(--short-break); }
+  .tab.long.active { background: var(--long-break); }
+  .timer-wrap { position: relative; width: 260px; height: 260px; margin: 0 auto 24px; }
+  .ring-bg {
+    fill: none; stroke: rgba(255,255,255,.08);
+    stroke-width: 10;
+  }
+  .ring-progress {
+    fill: none; stroke: var(--work); stroke-width: 10;
+    stroke-linecap: round;
+    transform: rotate(-90deg); transform-origin: center;
+    transition: stroke-dashoffset .3s linear, stroke .3s;
+  }
+  .ring-progress.break { stroke: var(--short-break); }
+  .ring-progress.long-break { stroke: var(--long-break); }
+  .time-display {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 56px; font-weight: 700; font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+  }
+  .status {
+    font-size: 14px; color: var(--sub); margin-bottom: 24px;
+    letter-spacing: 1px;
+  }
+  .btn-row { display: flex; gap: 12px; justify-content: center; margin-bottom: 28px; }
+  .btn {
+    width: 52px; height: 52px; border-radius: 50%;
+    border: none; cursor: pointer; font-size: 18px;
+    transition: transform .15s, box-shadow .15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .btn:active { transform: scale(.92); }
+  .btn-start {
+    width: 140px; border-radius: 28px;
+    background: #fff; color: #1a1a2e;
+    font-size: 16px; font-weight: 700; letter-spacing: 1px;
+  }
+  .btn-start.running { background: #ffc107; }
+  .btn-icon {
+    background: rgba(255,255,255,.08); color: #fff;
+  }
+  .btn-icon:hover { background: rgba(255,255,255,.16); }
+  .stats { display: flex; justify-content: center; gap: 32px; }
+  .stat { text-align: center; }
+  .stat-num { font-size: 22px; font-weight: 700; }
+  .stat-label { font-size: 11px; color: var(--sub); margin-top: 2px; letter-spacing: 1px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="tabs">
+    <button class="tab work active" data-mode="work">专注</button>
+    <button class="tab short" data-mode="short">短休</button>
+    <button class="tab long" data-mode="long">长休</button>
+  </div>
+
+  <div class="timer-wrap">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle class="ring-bg" cx="130" cy="130" r="118"/>
+      <circle class="ring-progress" id="ring" cx="130" cy="130" r="118"/>
+    </svg>
+    <div class="time-display" id="time">25:00</div>
+  </div>
+
+  <div class="status" id="status">准备开始</div>
+
+  <div class="btn-row">
+    <button class="btn btn-icon" id="reset" title="重置">↺</button>
+    <button class="btn btn-start" id="start">开始</button>
+    <button class="btn btn-icon" id="skip" title="跳过">⏭</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-num" id="session-count">0</div>
+      <div class="stat-label">今日番茄</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num" id="total-min">0</div>
+      <div class="stat-label">专注分钟</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DURATIONS = { work: 25 * 60, short: 5 * 60, long: 15 * 60 };
+const CIRCUMFERENCE = 2 * Math.PI * 118; // ~741.4
+const ring = document.getElementById('ring');
+const timeEl = document.getElementById('time');
+const statusEl = document.getElementById('status');
+const startBtn = document.getElementById('start');
+const sessionCountEl = document.getElementById('session-count');
+const totalMinEl = document.getElementById('total-min');
+
+ring.style.strokeDasharray = CIRCUMFERENCE;
+ring.style.strokeDashoffset = '0';
+
+let mode = 'work';
+let remaining = DURATIONS.work;
+let totalSeconds = DURATIONS.work;
+let interval = null;
+let running = false;
+let sessions = parseInt(localStorage.getItem('pomo_sessions') || '0');
+let totalMin = parseInt(localStorage.getItem('pomo_total_min') || '0');
+
+function fmt(t) {
+  const m = Math.floor(t / 60), s = t % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+function updateDisplay() {
+  timeEl.textContent = fmt(remaining);
+  const progress = remaining / totalSeconds;
+  ring.style.strokeDashoffset = CIRCUMFERENCE * (1 - progress);
+}
+
+function setMode(m) {
+  if (running) return; // don't switch while running
+  mode = m;
+  remaining = DURATIONS[mode];
+  totalSeconds = DURATIONS[mode];
+  ring.className = 'ring-progress';
+  if (mode === 'short' || mode === 'long') ring.classList.add('break');
+  if (mode === 'long') ring.classList.add('long-break');
+  if (mode === 'work') {
+    statusEl.textContent = '准备开始';
+    ring.style.stroke = 'var(--work)';
+  } else {
+    statusEl.textContent = mode === 'short' ? '短休' : '长休';
+  }
+  updateDisplay();
+  updateStartButton();
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.tab[data-mode="${mode}"]`).classList.add('active');
+}
+
+function updateStartButton() {
+  startBtn.textContent = running ? '暂停' : '开始';
+  startBtn.classList.toggle('running', running);
+}
+
+function toggle() {
+  if (running) { pause(); } else { start(); }
+}
+
+function start() {
+  if (remaining <= 0) return;
+  running = true; updateStartButton();
+  statusEl.textContent = mode === 'work' ? '专注中...' : mode === 'short' ? '休息中...' : '长休中...';
+  document.querySelectorAll('.tab').forEach(t => t.style.pointerEvents = 'none');
+  interval = setInterval(tick, 1000);
+}
+
+function pause() {
+  running = false; updateStartButton();
+  statusEl.textContent = '已暂停';
+  clearInterval(interval); interval = null;
+  document.querySelectorAll('.tab').forEach(t => t.style.pointerEvents = 'auto');
+}
+
+function reset() {
+  pause();
+  remaining = DURATIONS[mode];
+  totalSeconds = DURATIONS[mode];
+  updateDisplay();
+  statusEl.textContent = mode === 'work' ? '准备开始' : mode === 'short' ? '短休' : '长休';
+  document.querySelectorAll('.tab').forEach(t => t.style.pointerEvents = 'auto');
+}
+
+function skip() {
+  clearInterval(interval); interval = null;
+  running = false;
+  finish();
+}
+
+function tick() {
+  remaining--;
+  updateDisplay();
+  if (remaining <= 0) { clearInterval(interval); interval = null; running = false; finish(); }
+}
+
+function finish() {
+  playSound();
+  if (mode === 'work') {
+    sessions++;
+    totalMin += 25;
+    localStorage.setItem('pomo_sessions', sessions);
+    localStorage.setItem('pomo_total_min', totalMin);
+    sessionCountEl.textContent = sessions;
+    totalMinEl.textContent = totalMin;
+    notify('🍅 番茄完成！', '休息一下吧～');
+    setMode('short');
+  } else {
+    notify('休息结束', '开始新的番茄吧！');
+    setMode('work');
+  }
+  running = false; updateStartButton();
+  updateDisplay();
+  document.querySelectorAll('.tab').forEach(t => t.style.pointerEvents = 'auto');
+}
+
+function playSound() {
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const notes = [523.25, 659.25, 783.99];
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = 'sine'; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(.3, ctx.currentTime + i * .15);
+    gain.gain.exponentialRampToValueAtTime(.01, ctx.currentTime + i * .15 + .3);
+    osc.start(ctx.currentTime + i * .15);
+    osc.stop(ctx.currentTime + i * .15 + .3);
+  });
+}
+
+function notify(title, body) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: '🍅' });
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(p => { if (p === 'granted') new Notification(title, { body, icon: '🍅' }); });
+  }
+}
+
+// Init
+ring.style.strokeDashoffset = '0';
+updateDisplay();
+sessionCountEl.textContent = sessions;
+totalMinEl.textContent = totalMin;
+if (Notification.permission === 'default') Notification.requestPermission();
+
+// Event listeners
+startBtn.addEventListener('click', toggle);
+document.getElementById('reset').addEventListener('click', reset);
+document.getElementById('skip').addEventListener('click', skip);
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => setMode(tab.dataset.mode));
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); toggle(); }
+  if (e.code === 'KeyR') reset();
+  if (e.code === 'KeyS' && !e.ctrlKey) skip();
+});
+</script>
+</body>
+</html>
